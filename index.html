@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adnan's CI/CD project</title>
+<meta name="claude:search" content="An animated one-page demo of how CI/CD works, by Adnan. Run a simulated pipeline, pass or fail, and read project updates.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono&display=swap">
+<style>
+/* layout: hero, live pipeline, explainer, updates */
+:root{--bg:#f3f6f8;--card:#fff;--fg:#122029;--mute:#52656f;--line:#cfdae0;--accent:#0b7285;--ok:#1d7f47;--bad:#c03a2b;--term:#0f1b22;--termfg:#cfe3ea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d161c;--card:#142129;--fg:#e4eef2;--mute:#96aab4;--line:#283b45;--accent:#45c4d8;--ok:#52c884;--bad:#f07567;--term:#070e12;--termfg:#cfe3ea;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d161c;--card:#142129;--fg:#e4eef2;--mute:#96aab4;--line:#283b45;--accent:#45c4d8;--ok:#52c884;--bad:#f07567;--term:#070e12;--termfg:#cfe3ea;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding-block:32px 64px;padding-left:16px;padding-right:16px}
+h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(2rem,6vw,3.4rem);margin:.2em 0}
+h1 span{color:var(--accent)}
+h2{margin:56px 0 8px}
+.lead{font-size:1.15rem;color:var(--mute);max-width:60ch}
+.hero>*{animation:rise .7s ease-out both}
+.hero>:nth-child(2){animation-delay:.12s}
+@keyframes rise{from{transform:translateY(14px);opacity:.2}}
+.loop{display:flex;gap:8px;align-items:center;font:13px 'JetBrains Mono',monospace;color:var(--mute);flex-wrap:wrap}
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:28px;margin:20px 0}
+.stage{position:relative;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:14px 8px;text-align:center;min-width:0;transition:border-color .3s,transform .3s}
+.stage b{display:block;font-family:'Space Grotesk',sans-serif}
+.stage small{color:var(--mute);font-size:12px}
+.stage:not(:last-child)::after{content:"";position:absolute;left:calc(100% + 2px);top:50%;width:28px;height:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 12px);animation:flow .6s linear infinite}
+@keyframes flow{to{background-position:12px 0}}
+.stage.run{border-color:var(--accent);transform:translateY(-6px);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 22%,transparent)}}
+.stage.ok{border-color:var(--ok)}.stage.ok small{color:var(--ok)}
+.stage.fail{border-color:var(--bad);animation:shake .4s}.stage.fail small{color:var(--bad)}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{font:600 15px Inter,sans-serif;padding:10px 18px;border-radius:8px;border:2px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+button.alt{background:transparent;color:var(--accent)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+pre{background:var(--term);color:var(--termfg);border-radius:10px;padding:16px;height:190px;overflow:auto;font:13px/1.7 'JetBrains Mono',monospace;white-space:pre-wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.card h3{margin:0 0 6px}
+.card p{margin:0}
+ol.log{list-style:none;padding:0;border-left:2px solid var(--accent)}
+ol.log li{padding:0 0 18px 18px}
+ol.log time{font:13px 'JetBrains Mono',monospace;color:var(--mute)}
+ol.log h3{margin:2px 0}
+ol.log p{margin:0}
+@media (max-width:640px){
+ .pipe{grid-template-columns:1fr;gap:22px}
+ .stage:not(:last-child)::after{left:50%;top:calc(100% + 2px);width:3px;height:22px;background:repeating-linear-gradient(180deg,var(--accent) 0 5px,transparent 5px 11px);animation-name:flowdown}
+}
+@keyframes flowdown{to{background-position:0 11px}}
+@media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero">
+  <h1>Hi, I am <span>Adnan</span> and this is a demo of CI/CD.</h1>
+  <p class="lead">I will be adding updates with time so that they reflect here.</p>
+</header>
+
+<h2>Watch a pipeline run</h2>
+<p>Every change goes through the same automated steps. This is a simulation: try a good change, then a broken one.</p>
+<div class="pipe" id="pipe">
+  <div class="stage"><b>Commit</b><small>push code</small></div>
+  <div class="stage"><b>Build</b><small>package it</small></div>
+  <div class="stage"><b>Test</b><small>check it</small></div>
+  <div class="stage"><b>Deploy</b><small>release it</small></div>
+  <div class="stage"><b>Monitor</b><small>watch it</small></div>
+</div>
+<div class="btns">
+  <button id="good">Run pipeline</button>
+  <button id="bad" class="alt">Run with a failing test</button>
+</div>
+<pre id="log" aria-live="polite">$ waiting for a push...</pre>
+
+<h2>How it works</h2>
+<div class="grid">
+  <div class="card"><h3>Continuous Integration</h3><p>Developers merge small changes often. Each push is built and tested automatically, so problems show up early.</p></div>
+  <div class="card"><h3>Continuous Delivery</h3><p>Every change that passes is ready to release. A person decides when it goes live.</p></div>
+  <div class="card"><h3>Continuous Deployment</h3><p>Every change that passes goes live automatically, with no manual approval.</p></div>
+</div>
+
+<h2>Updates</h2>
+<ol class="log" id="updates"></ol>
+</main>
+
+<script src="updates.js"></script>
+<script>
+const list = document.getElementById('updates');
+for (const u of window.UPDATES || []) {
+  const li = document.createElement('li');
+  for (const [tag, text] of [['time', u.date], ['h3', u.title], ['p', u.text]]) {
+    const el = document.createElement(tag); el.textContent = text; li.append(el);
+  }
+  list.append(li);
+}
+
+const stages = [...document.querySelectorAll('.stage')];
+const hints = stages.map(s => s.querySelector('small').textContent);
+const log = document.getElementById('log');
+const buttons = document.querySelectorAll('button');
+const msgs = ['git push origin main', 'building the site...', 'running tests...', 'deploying...', 'health check: site is up'];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const say = t => { log.textContent += '\n' + t; log.scrollTop = log.scrollHeight; };
+
+async function run(fail) {
+  buttons.forEach(b => b.disabled = true);
+  log.textContent = '$ pipeline started';
+  stages.forEach((s, i) => { s.className = 'stage'; s.querySelector('small').textContent = hints[i]; });
+  for (let i = 0; i < stages.length; i++) {
+    const s = stages[i], note = s.querySelector('small');
+    s.classList.add('run'); note.textContent = 'running'; say('> ' + msgs[i]);
+    await wait(1100);
+    s.classList.remove('run');
+    if (fail && i === 2) {
+      s.classList.add('fail'); note.textContent = 'failed';
+      say('✗ a test failed. Deploy is blocked, the live site stays safe.');
+      break;
+    }
+    s.classList.add('ok'); note.textContent = 'passed'; say('✓ done');
+  }
+  if (!fail) say('Your change is live.');
+  buttons.forEach(b => b.disabled = false);
+}
+document.getElementById('good').onclick = () => run(false);
+document.getElementById('bad').onclick = () => run(true);
+</script>
+</body>
+</html>
