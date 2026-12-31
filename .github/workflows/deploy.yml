@@ -3,61 +3,38 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
   group: pages
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment: github-pages
-    outputs:
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-      - run: node test.js
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v5
-
-  verify:
-    needs: deploy
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check the live page
-        env:
-          URL: ${{ needs.deploy.outputs.url }}
-        run: |
-          page="$(curl -fsSL "$URL?v=${{ github.sha }}")"
-          for must in 'Hi, I am' 'id="pipe"' 'id="updates"' '</html>'; do
-            echo "$page" | grep -qF "$must" || { echo "Missing: $must"; exit 1; }
-          done
-      - name: Save as last good
-        run: |
-          git tag -f last-good
-          git push -f origin last-good
-
-  rollback:
-    needs: verify
-    if: ${{ always() && needs.verify.result == 'failure' }}
+  release:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: last-good
+          fetch-depth: 2
+      - name: Install test browser
+        run: |
+          npm install playwright@1
+          npx playwright install --with-deps chromium
+      - name: Test the files
+        id: files
+        run: node test.js
+      - name: Test the page in a browser
+        id: browser
+        run: node check.js "file://$PWD/site/index.html"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          name: rollback
           path: site
       - uses: actions/deploy-pages@v5
-        with:
-          artifact_name: rollback
+      - name: Roll back the bad commit
+        if: failure() && (steps.files.outcome == 'failure' || steps.browser.outcome == 'failure')
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git revert --no-edit HEAD
+          git push
