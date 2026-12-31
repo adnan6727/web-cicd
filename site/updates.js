@@ -2,7 +2,7 @@
 window.UPDATES = [
   {
     date: "2026-12-31",
-    title: "First version is live",
-    text: "I built the home page with an animated CI/CD pipeline. More updates to come."
+    title: "This is the second update",
+    text: "This is the second update which shows that this wesbite is in CI and CD."
   }
 ];
